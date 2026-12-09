@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seldom Scene | Toronto</title>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: #223b30;
+      background: #f8f2e7;
+      font: 1.1rem/1.55 system-ui, sans-serif;
+    }
+    main {
+      width: min(100% - 2rem, 68rem);
+      margin: auto;
+      padding: 3rem 0;
+    }
+    #welcome {
+      min-height: 72vh;
+      display: grid;
+      place-content: center;
+      text-align: center;
+    }
+    #welcome[hidden] { display: none; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.15; }
+    h1 {
+      margin: 0;
+      font-size: clamp(3rem, 10vw, 6rem);
+      animation: lift 650ms ease-out both;
+    }
+    .intro { animation: fade 450ms 300ms ease-out both; }
+    #quiz { max-width: 38rem; margin: auto; }
+    label { display: block; font: bold 1.6rem/1.25 Georgia, serif; }
+    textarea {
+      display: block;
+      width: 100%;
+      margin: 1rem 0;
+      padding: 0.85rem;
+      border: 1px solid #587267;
+      border-radius: 0.8rem;
+      font: inherit;
+    }
+    button {
+      padding: 0.8rem 1.4rem;
+      border: 0;
+      border-radius: 0.9rem;
+      background: #223b30;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      padding: 0;
+      list-style: none;
+    }
+    #cards li {
+      padding: 1.25rem;
+      border: 1px solid #d7cbb9;
+      border-radius: 1.25rem;
+      background: #fffdf8;
+    }
+    #cards h3 { margin: 0; }
+    #cards a { color: #223b30; }
+    @keyframes lift {
+      from { transform: translateY(3rem); }
+    }
+    @keyframes fade {
+      from { opacity: 0; }
+    }
+    @media (max-width: 700px) {
+      #cards { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      h1, .intro { animation: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <section id="welcome">
+      <h1>Seldom Scene</h1>
+      <div class="intro">
+        <p>Meet your match: introducing your one-of-a-kind experience in Toronto.</p>
+        <button id="start" type="button">Take the quiz</button>
+      </div>
+    </section>
+
+    <section id="quiz" hidden>
+      <p id="progress" aria-live="polite"></p>
+      <form id="question-form">
+        <fieldset id="traits" hidden>
+  <legend>What adjective/adverb best describes you? Select all that apply.</legend>
+  <label><input type="checkbox" value="sports"> Sporty</label>
+  <label><input type="checkbox" value="food"> Foodie</label>
+  <label><input type="checkbox" value="outdoors"> Adventurous</label>
+  <label><input type="checkbox" value="books"> Bookworm</label>
+  <label><input type="checkbox" value="social"> Social Butterfly</label>
+  <label><input type="checkbox" value="shopping"> Shopaholic</label>
+  <label><input type="checkbox" value="art"> Artsy</label>
+  <p id="traits-error" role="alert"></p>
+</fieldset>
+
+<div id="written-question">
+  <label id="question" for="answer"></label>
+  <p id="hint"></p>
+  <textarea id="answer" rows="4" aria-describedby="hint" required></textarea>
+</div>
+        <button id="next" type="submit">Next</button>
+      </form>
+    </section>
+
+    <section id="results" hidden>
+      <h2 id="results-title" tabindex="-1">Your Toronto recommendations</h2>
+      <ol id="cards"></ol>
+      <p id="result-range" role="status"></p>
+      <button id="more-results" type="button">See more options</button>
+      <button id="restart" type="button">Take the quiz again</button>
+    </section>
+  </main>
+
+  <script>
+    const questions = [
+      ["What adjective or adverb best describes you?", ""],
+      ["If you had to do something 24 hours a day for 30 days, what would it be?", ""],
+      ["What place in the world best describes you?", "Tell us why. For example, Japan because you love matcha."],
+      ["What is one thing you wish you were better at?", ""],
+      ["What’s the most fun you’ve had on a trip?", "A road trip, an international trip, or anything in between counts."]
+    ];
+
+    // Each row contains the activity, location, description, tags, and optional link.
+    const activities = [
+  // Existing Toronto activities
+  ["Try a Print Play workshop", "Open Studio, 401 Richmond Street West, Suite 104", "Try a printmaking technique in a short workshop. Check the course page for dates and age requirements.", ["art","craft"], "https://openstudioshop.ca/pages/print-courses"],
+  ["Explore the Merril Collection", "Lillian H. Smith Library, 239 College Street", "Visit a library collection devoted to speculative fiction. Check the collection's hours before you go.", ["books"], "https://tpl.ca/locations/ls/"],
+  ["Walk a former mill's wildflower preserve", "Todmorden Mills, 67 Pottery Road", "Follow a trail through forest, meadow, and wetland habitats on former mill grounds.", ["outdoors","photography"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/todmorden-mills/"],
+  ["Take a garden photo walk", "Toronto Botanical Garden, 777 Lawrence Avenue East", "Look for plants, textures, and seasonal details to photograph.", ["outdoors","photography"], "https://torontobotanicalgarden.ca/plan-your-visit/what-to-know-before-you-go/"],
+  ["Skate beneath the Gardiner", "The Bentway Skate Trail, Fort York Boulevard", "Skate the figure-eight trail under the expressway when the seasonal rink is open.", ["outdoors","skating"], "https://thebentway.ca/event/winter-skating/"],
+  ["See a textile exhibition", "Textile Museum of Canada, 55 Centre Avenue", "Look for the materials, techniques, and stories behind the textiles on display.", ["art","craft"], "https://textilemuseum.ca/contact/"],
+  ["Build your own market tasting walk", "St. Lawrence Market", "Pick a few vendors and put together a self-guided tasting.", ["food"], "https://www.stlawrencemarket.com/shopping"],
+  ["Photograph the conservatory plants", "Allan Gardens Conservatory, 160 Gerrard Street East", "Look for interesting leaf shapes and patterns to photograph.", ["photography"], "https://www.friendsofallangardens.ca/plan-your-vist"],
+  ["Try hand-building with clay", "Gardiner Museum, 111 Queens Park", "Work with clay in an artist-led class. Check available sessions before visiting.", ["craft","art"], "https://www.gardinermuseum.on.ca/single-class-hand-building-glazing/"],
+  ["Explore a contemporary art exhibition", "The Power Plant, Toronto waterfront", "Choose a current exhibition and spend time with the piece that catches your eye.", ["art"], "https://www.thepowerplant.org/whats-on/exhibitions"],
+  ["Hunt for a secondhand book", "BMV Books, 471 Bloor Street West", "Browse the Annex shop for a used book to bring on the rest of your trip.", ["books"], "https://www.bmvbooks.com/pages/location-annex"],
+  ["Find your next science fiction read", "Bakka-Phoenix Books, 84 Harbord Street", "Browse a specialty bookstore for a science fiction or fantasy title.", ["books"], "https://www.bakkaphoenixbooks.com/contact-hours"],
+  ["Take a downtown coffee break", "Library Coffee, 281 Dundas Street West", "Try a coffee drink you wouldn't normally order.", ["coffee"], "https://librarycoffee.ca/pages/cafe-hours"],
+  ["Pair a coffee stop with a park view", "Rooster Coffeehouse, 479 Broadview Avenue", "Pick up a coffee and walk near Riverdale Park for a view across the city.", ["coffee","outdoors","photography"], "https://roostercoffeehouse.com/pages/king-st-east-1"],
+  ["Try a tea in Chinatown", "ICHA Tea, 235 Spadina Avenue, Unit 4", "Pick a tea you haven't tried before at the Spadina location.", ["tea"], "https://ichateashop.com/pages/contact"],
+  ["Discover a new tea drink", "Royal Tea, 419A Dundas Street West", "Stop for a tea drink and try a flavor you're curious about.", ["tea"], "https://chinatownbia.com/explore-dessert-beverages/"],
+  ["Skate at a neighborhood rink", "Greenwood Park, Leslieville", "Try the covered outdoor rink and check the city's public skating schedule.", ["skating","outdoors"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/parks-and-recreation-facilities/location/?id=70&title=Greenwood-Park"],
+  ["Follow an outdoor skating trail", "Colonel Samuel Smith Park, 65 Colonel Samuel Smith Park Road", "Skate beside the Power House Recreation Centre during the outdoor rink season.", ["skating","outdoors"], "https://www.ontariotrails.on.ca/trail/colonel-samuel-smith-park-skate-trail"],
+  ["Pair a farmers' market with a ravine walk", "Evergreen Brick Works", "Browse the farmers' market on a market day and make time to explore the former brickworks and surrounding ravine.", ["food","outdoors","photography"], "https://www.evergreen.ca/evergreen-brick-works/"],
+  ["Try a board game with friends", "Snakes & Lattes Annex, 600 Bloor Street West", "Pick a game for your group and order a snack while you play.", ["social","food"], "https://www.snakesandlattes.com/annex"],
+  // Skating
+  ["Skate at Dufferin Grove", "Dufferin Grove Park", "Try a neighborhood skating session. Use the city listing to check hours and ice conditions.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate at Christie Pits", "Christie Pits Park", "Pick a public skate or look for a scheduled shinny session if you play hockey.", ["skating","sports"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate at Ramsden Park", "Ramsden Park, near Rosedale Station", "Build a winter outing around a public skate at this neighborhood rink.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate near the Danforth", "Withrow Park", "Check for a public session at this neighborhood rink near the Danforth.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Take an ice-skating break in the Beaches", "Kew Gardens", "Pair a public skate with time in the Beaches neighborhood.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate at City Hall", "Nathan Phillips Square", "Circle the outdoor rink in front of City Hall when seasonal skating is open.", ["skating"], "https://www.toronto.ca/services-payments/venues-facilities-bookings/booking-city-facilities/city-squares/nathan-phillips-square/whats-there-at-nathan-phillips-square/"],
+  ["Skate by Lake Ontario with friends", "Harbourfront Centre", "Meet up with friends for a seasonal skate on the waterfront.", ["skating","social"], "https://harbourfrontcentre.com/program/skate/"],
+  // Art
+  ["See an exhibition at an artist-run gallery", "Mercer Union, Bloor Street West", "Take a closer look at a current show in an artist-run space.", ["art"], "https://mercerunion.org/visit/"],
+  ["Explore contemporary photography", "Gallery 44, 401 Richmond Street West", "Visit a photography exhibition and see how artists put the medium to work.", ["art","photography"], "https://www.gallery44.org/"],
+  ["See how photographers tell stories", "The Image Centre, Toronto Metropolitan University", "Explore a current photography exhibition and notice how the images work together as a series.", ["art","photography"], "https://theimagecentre.ca/visit/"],
+  ["Explore a contemporary art museum in a former factory", "Museum of Contemporary Art Toronto", "Pick an exhibition and take in the industrial building as well as the art.", ["art"], "https://moca.ca/visit/"],
+  ["Look closely at art across Muslim cultures", "Aga Khan Museum, North York", "Follow a theme such as pattern or writing across the museum's objects and exhibitions.", ["art"], "https://agakhanmuseum.org/visit/"],
+  ["Book a university gallery tour", "Joan and Martin Goldfarb Gallery, York University", "Check the gallery's tour options for a closer look at an exhibition.", ["art"], "https://thegoldfarbgallery.ca/tours/"],
+  // Craft
+  ["Try a craft and design class", "Harbourfront Centre", "Browse the workshop schedule for a medium you would like to try. The listed craft workshops are for adults ages 18 and up.", ["craft"], "https://harbourfrontcentre.com/series/courses/"],
+  ["Browse work by Canadian makers", "Craft Ontario Shop, Queen Street West", "Look for handmade pieces and compare the materials and techniques makers use.", ["craft","shopping"], "https://craftontario.com/pages/contact"],
+  ["Build a paper-craft kit", "Paper Plus Cloth, Queen Street West", "Choose Japanese stationery or paper supplies for a small project.", ["craft","shopping"], "https://www.paperpluscloth.com/"],
+  ["See work from a working pottery studio", "Clay Design Studio & Gallery, Harbord Street", "Visit the gallery and compare the shapes, glazes, and surfaces of its ceramics.", ["craft"], "https://www.claydesign.ca/"],
+  ["Pick beads for a small project", "The Beadery, Queen Street West", "Choose beads and findings for a bracelet or other piece of jewelry.", ["craft","shopping"], "https://queenstreetwest.ca/directory/the-beadery/"],
+  ["Book an art workshop for your group", "Toronto School of Art", "Explore the school's group workshop options and choose a medium everyone wants to try.", ["craft"], "https://www.tsa-art.com/pages/special-programs/group-workshops/"],
+  ["Paint a piece of pottery", "Crock A Doodle Toronto Eastside", "Choose a piece of pottery and decorate it with a design of your own.", ["craft"], "https://crockadoodle.com/blog/crock-a-doodle-toronto-eastside-is-now-open/"],
+  // Books
+  ["Browse a neighborhood bookshop", "TYPE Books, Queen Street West", "Explore staff picks and choose a book for a quiet break in your trip.", ["books"], "https://typebooks.ca/pages/locations"],
+  ["Discover a new author in Roncesvalles", "Another Story Bookshop, Roncesvalles Avenue", "Browse the independent shop for an author you haven't read before.", ["books"], "https://roncesvallesvillage.ca/business-categories/business-listing/another-story-bookshop/"],
+  ["Go to a bookstore event", "Queen Books, Leslieville", "Check the calendar for a reading or other bookshop event.", ["books"], "https://shop.queenbooks.ca/events"],
+  ["Browse for a paperback on the Danforth", "Book City, Danforth Avenue", "Make a short stop at the neighborhood bookshop and pick out a new read.", ["books"], "https://thedanforth.ca/businesses/2464-book-city"],
+  ["Browse a bookseller's fiction shelves", "Ben McNally Books, downtown Toronto", "Look for a novel or ask what the booksellers have been reading lately.", ["books"], "https://shop.benmcnallybooks.com/"],
+  ["Explore a Sherlock Holmes collection", "Arthur Conan Doyle Collection, Toronto Reference Library", "Check access details for a collection devoted to Doyle and his fictional detective.", ["books"], "https://tpl.ca/downloads-ebooks/specialized-collections/literature-genre-doyle/"],
+  ["Explore illustrated children's books", "Osborne Collection, Lillian H. Smith Library", "Look for early children's books and their illustrations. Check collection hours.", ["books"], "https://tpl.ca/downloads-ebooks/specialized-collections/osborne/"],
+  // Coffee
+  ["Explore a specialty microroaster", "Subtext Coffee Roasters, Toronto", "Look up the roaster's current offerings and try a coffee from an origin new to you.", ["coffee"], "https://www.subtext.coffee/pages/contact"],
+  ["Try coffee at a working roastery", "Ethica Coffee Roasters, Sterling Road", "Choose a coffee and see how a roasting space differs from your usual café.", ["coffee"], "https://www.ethicaroasters.com/contact"],
+  ["Make a small espresso stop", "Fahrenheit Coffee, Lombard Street", "Order an espresso-based drink and make it a quick stop on a downtown walk.", ["coffee"], "https://tasse.coffee/c/fahrenheit-coffee"],
+  ["Visit a neighborhood espresso bar", "Sam James Coffee Bar, Toronto", "Pick one of the shop's Toronto locations and try a drink from its menu.", ["coffee"], "https://samjamescoffeebar.com/pages/locations"],
+  ["Try a coffee from a Toronto roaster", "De Mello Coffee, Toronto", "Use the location list to find a café and pick a coffee you haven't tried.", ["coffee"], "https://hellodemello.com/pages/location"],
+  ["Try an Australian-style coffee stop", "Found Coffee, Toronto", "Choose a Toronto café location and order a coffee for a slow break in the day.", ["coffee"], "https://www.found.coffee/"],
+  ["Explore the menu at a Toronto roaster", "Pilot Coffee Roasters, Toronto", "Compare the drinks or beans available at a Toronto location.", ["coffee"], "https://pilotcoffee.order.tryperdiem.com/locations"],
+  ["Pair coffee with a pastry", "NEO Coffee Bar, Toronto", "Choose a Toronto branch and pick a coffee and pastry combination.", ["coffee","food"], "https://www.neocoffeebar.com/locations"],
+  // Tea
+  ["Explore Chinese tea and teaware", "Tao Tea Leaf, 934 Yonge Street", "Browse the loose-leaf tea selection and ask about a style you haven't tried before.", ["tea"], "https://www.taotealeaf.com/locations-and-contact/"],
+  ["Book a traditional afternoon tea", "Windsor Arms Hotel, Yorkville", "Check the afternoon tea menu and reservation details before you visit.", ["tea","food"], "https://windsorarmshotel.com/high-tea/"],
+  ["Make an afternoon tea reservation", "Old Mill Toronto", "Pair tea with the afternoon tea menu in Toronto's west end.", ["tea","food"], "https://www.oldmilltoronto.com/afternoon-tea/"],
+  ["Take afternoon tea in a railway hotel", "Fairmont Royal York, Front Street West", "Check the hotel's afternoon tea schedule and reserve if a sitting suits your plans.", ["tea"], "https://www.fairmont.com/en/hotels/toronto/fairmont-royal-york/dining/afternoon-tea.restaurant.html"],
+  ["Take afternoon tea downtown", "Shangri-La Toronto, University Avenue", "Check the lobby lounge's afternoon tea details for the dates you're in town.", ["tea"], "https://www.shangri-la.com/restaurants-bars/toronto/shangrila/lobby-lounge/"],
+  ["Try a Japanese matcha drink", "TSUJIRI, Toronto", "Choose a Toronto location and try a matcha drink or a tea-based dessert.", ["tea"], "https://www.tsujiri.ca/"],
+  ["Explore loose-leaf tea in Chinatown", "Ten Ren's Tea, Toronto Chinatown", "Browse the tea shop and look for a variety you would like to try at home.", ["tea"], "https://chinatownbia.com/stores/ten-ren/"],
+  ["Pick scones and preserves for a tea picnic", "Kitten and the Bear, Toronto", "Check the shop's offerings and put together a takeaway pairing for your own tea break.", ["tea"], "https://www.kittenandthebear.com/pages/contact"],
+  // Outdoors and photography
+  ["Go birdwatching on the Leslie Street Spit", "Tommy Thompson Park", "Bring binoculars or a camera and look for birds from the public trails during park hours.", ["outdoors","photography"], "https://tommythompsonpark.ca/resources/"],
+  ["Photograph architectural fragments in a garden", "Guild Park and Gardens, Scarborough", "Look for columns, archways, and carved details among the gardens.", ["outdoors","photography"], "https://myscarborough.ca/landmarks/guild-park/"],
+  ["Take a lakeside nature photo walk", "High Park, Toronto", "Use the paths near Grenadier Pond to look for reflections and seasonal details.", ["outdoors","photography"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/high-park/?WT.rd_id=%2Fexplore-enjoy%2Fparks-gardens-beaches%2Fhigh-park%2F"],
+  // Food
+  ["Explore the market at the Artscape Wychwood Barns", "The Stop's Farmers' Market, Wychwood Barns", "Browse market vendors and choose a seasonal product to try.", ["food"], "https://www.thestop.org/programs-and-services/farmersmarket/"],
+  ["Shop at an organic farmers' market", "Dufferin Grove Organic Farmers' Market", "Check the current market location and pick up something from a local producer.", ["food"], "https://www.dufferingrovemarket.ca/"],
+  ["Browse a neighborhood farmers' market", "Withrow Park Farmers' Market", "Find a seasonal market date and browse the stalls.", ["food"], "https://withrowmarket.ca/"],
+  ["Make a Roncesvalles market stop", "Sorauren Farmers' Market, Sorauren Park", "Check the market calendar and put together a snack from a few vendors.", ["food"], "https://www.soraurenmarket.com/"],
+  // Social
+  ["Challenge friends to arcade games", "The Rec Room Toronto Roundhouse", "Pick a few arcade games to play together and check venue hours and age policies.", ["social"], "https://www.therecroom.com/toronto-roundhouse/games"],
+  ["Go bowling on the Danforth", "Danforth Bowl", "Bring friends for a bowling session and check lane availability.", ["social"], "https://www.danforthbowl.com/"],
+  ["Solve an escape-room mystery", "Secret City Adventures, Toronto", "Choose a Toronto game your group would enjoy and check the venue and age guidance.", ["social"], "https://www.secretcityadventures.com/locations"],
+  ["Play a virtual-reality game together", "Levelup Reality, Toronto", "Find a multiplayer game and check booking and age information for your group.", ["social"], "https://www.levelupreality.ca/toronto"],
+  ["Book a group roller-skating session", "SUSO Skate Co., Toronto", "Check the current venue and dates, then look at rental options for your group.", ["social"], "https://www.susoskateco.com/"],
+  // Shopping
+  ["Browse work by local makers", "Arts Market, Toronto", "Choose a Toronto location and browse for goods by small independent vendors.", ["shopping"], "https://artsmarket.ca/contact/"],
+  ["Explore shops in shipping containers", "STACKT market, Bathurst Street", "Walk through the market and see which small shops and pop-ups are open.", ["shopping"], "https://stacktmarket.com/visit/toronto/"],
+  ["Find a vintage piece in Kensington Market", "Courage My Love, Kensington Market", "Browse the racks for an unusual piece of clothing or an accessory.", ["shopping"], "https://couragemylovetoronto.com/en/knowledge/faq-authentic-vintage-items"],
+  ["Go vintage clothes hunting", "Black Market Vintage, Queen Street West", "Try a self-guided secondhand shopping stop and look for a piece you would actually wear.", ["shopping"], "https://blackmarkettoronto.com/pages/black-market-vintage"],
+  ["Shop a seasonal Canadian maker show", "One Of A Kind Show, Toronto", "Check when the show is on and explore booths from independent makers.", ["shopping"], "https://oneofakindshow.com/home/"],
+  ["Look for a quirky postcard or gift", "Outer Layer, Queen Street West", "Browse for a playful card or small gift to take home.", ["shopping"], "https://outerlayer.com/"],
+  ["Find a souvenir inspired by Toronto", "Spacing Store, Toronto", "Look for a gift that reflects the city's transit, streets, or neighborhoods.", ["shopping"], "https://spacingstore.ca/"],
+  // Dancing
+  ["Try a beginner salsa class", "Steps Dance Studio, Toronto", "Check the beginner schedule for a salsa or bachata class that suits your trip.", ["dancing","social"], "https://www.stepsdancestudio.com/schedule"],
+  ["Take a drop-in dance class with a friend", "City Dance Corps, Toronto", "Choose a Toronto drop-in class by style and level.", ["dancing","social"], "https://www.citydancecorps.com/faqs/"],
+  ["Try a new dance style together", "Joy of Dance Centre, Toronto", "Check the schedule for a beginner-friendly class and bring a friend who wants to learn.", ["dancing","social"], "https://www.joyofdance.ca/classes/"],
+  ["Try a ballet class", "The National Ballet of Canada In Studio, Toronto", "Look for a class at your level and check the studio's age and booking details.", ["dancing"], "https://national.ballet.ca/classes/in-studio/"],
+  ["Take a street-dance class", "DanceLifeX, Toronto", "Pick a drop-in style you're curious about and check the schedule before you go.", ["dancing"], "https://www.dancelifex.com/"],
+  ["See experimental contemporary dance", "Toronto Dance Theatre, Toronto", "Choose a current performance and check its venue on the ticket page.", ["dancing"], "https://tdt.tickit.ca/"],
+  ["Discover an independent dance performance", "DanceWorks, Toronto", "Browse the season for contemporary dance by independent artists.", ["dancing"], "https://www.danceworks.ca/home"],
+  ["See a dance festival performance", "Fall for Dance North, Toronto", "Check upcoming festival dates and pick a program that fits your trip.", ["dancing"], "https://www.ffdnorth.com/?lightbox=dataItem-jnf3pcju2"],
+  ["See a ballet on stage", "The National Ballet of Canada, Toronto", "Browse the performance calendar and select a ballet and date.", ["dancing"], "https://national.ballet.ca/"],
+  ["Dance at a Latin street festival", "TD Salsa on St. Clair, Toronto", "Visit when the festival is on and look for dancing or lessons in the event lineup.", ["dancing"], "https://salsaintoronto.com/festivals/salsa-on-st-clair/"],
+  // Theater and cinema
+  ["See a contemporary play", "Tarragon Theatre, Toronto", "Check what's on and choose a play by its story or subject.", ["theater"], "https://tarragontheatre.com/whats-on/"],
+  ["See work on a neighborhood stage", "Factory Theatre, Toronto", "Browse current productions for Canadian theatre to add to your trip.", ["theater"], "https://www.factorytheatre.ca/"],
+  ["See an experimental stage production", "Theatre Passe Muraille, Toronto", "Look through the season for a play or performance that catches your attention.", ["theater"], "https://www.passemuraille.ca/"],
+  ["Spend an evening at a small theatre", "Crow's Theatre, east Toronto", "Check current productions and pick a show that fits your visit.", ["theater"], "https://www.crowstheatre.com/shows-events"],
+  ["Pick a play from the Soulpepper calendar", "Soulpepper Theatre Company, Toronto", "Find an upcoming performance and confirm the venue when booking.", ["theater"], "https://soulpepper.ca/whats-on/calendar/"],
+  ["Try a Canadian Stage production", "Canadian Stage, Toronto", "Choose a production and check the calendar and venue, which vary by show.", ["theater"], "https://www.canadianstage.com/shows-events"],
+  ["See a play for young audiences", "Young People's Theatre, Toronto", "Match a production's recommended age range to the people in your group.", ["theater"], "https://www.youngpeoplestheatre.org/"],
+  ["Catch a film at a neighborhood repertory cinema", "Revue Cinema, Roncesvalles", "Pick a screening from the cinema's program, which changes throughout the year.", ["theater"], "https://revuecinema.ca/"],
+  ["Spend a movie night in the Beaches", "Fox Theatre, Queen Street East", "Check the program for a film you would like to see at this neighborhood cinema.", ["theater"], "https://www.foxtheatre.ca/"],
+  ["Catch a curated film at TIFF Lightbox", "TIFF Lightbox, King Street West", "Check TIFF's current program for a screening during your visit.", ["theater"], "https://www.tiff.net/"],
+  // Sightseeing
+  ["Tour a historic house and gardens", "Spadina Museum, Toronto", "Check the museum's tour schedule and explore what the house tells you about its era.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/spadina-museum/?accordion=dismantle"],
+  ["Visit a historic downtown home", "Mackenzie House, Toronto", "See the former home of Toronto's first mayor and check what's on at the museum.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/mackenzie-house/"],
+  ["Visit a former roadside inn", "Montgomery's Inn, Etobicoke", "Explore a historic meeting place and check for tours or programs on your dates.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/montgomerys-inn/"],
+  ["Discover a Georgian-era house downtown", "Campbell House Museum, Toronto", "Check visiting hours and view the rooms or current programming.", ["sightseeing"], "https://campbellhousemuseum.ca/visit/"],
+  ["Explore Toronto's railway history", "Toronto Railway Museum, Roundhouse Park", "Learn what the roundhouse was used for and explore the exhibits during museum hours.", ["sightseeing"], "https://torontorailwaymuseum.com/visit/"],
+  ["Explore a fort in the middle of Toronto", "Fort York National Historic Site", "Check visitor hours to explore the fort's grounds, buildings, and exhibits.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/fort-york-national-historic-site/"],
+  ["Take a guided neighborhood walk", "Tour Guys, Toronto", "Check the available walking routes and book one that fits your interests and dates.", ["sightseeing"], "https://www.tourguys.ca/faqs"],
+  ["Learn about the city above the market", "Market Gallery, St. Lawrence Market", "Look for a current exhibition on Toronto's history, art, or culture.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/market-gallery/"],
+  ["Arrange a City Hall visit", "Toronto City Hall, Nathan Phillips Square", "Check the city's tour information for group requirements and available times.", ["sightseeing"], "https://www.toronto.ca/city-government/council/my-local-government-its-for-me/city-hall-tours/"],
+  ["Visit a Toronto landmark during a public event", "Old City Hall, Toronto", "Look for an announced public opening and check what parts of the building visitors can see.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/festivals-events/old-city-hall-events/visiting-old-city-hall/"],
+  // Sports
+  ["See a Toronto Marlies hockey game", "Coca-Cola Coliseum, Exhibition Place", "Check the Marlies' home schedule for a game during your trip.", ["sports"], "https://www.marlies.ca/"],
+  ["See professional women's hockey", "Toronto Sceptres, Toronto", "Choose a home game from the current schedule and verify its arena on the ticket listing.", ["sports"], "https://www.thepwhl.com/en/teams/toronto-sceptres/news/2026/december/04/what-you-need-to-know-for-the-toronto-sceptres-2026-27-season"],
+  ["Watch a Toronto FC match", "BMO Field, Exhibition Place", "Look for a home soccer match that fits your travel dates.", ["sports"], "https://www.torontofc.ca/tickets/single"],
+  ["Spend an afternoon at a ballgame", "Rogers Centre, downtown Toronto", "Check the Blue Jays' home schedule and pick a baseball game.", ["sports"], "https://www.mlb.com/bluejays/tickets"],
+  ["See a Toronto Tempo basketball game", "Toronto Tempo home venue, Toronto", "Check the team's schedule and your specific game's venue before booking.", ["sports"], "https://tempo.wnba.com/frequently-asked-questions"],
+  ["See the Raptors play at home", "Scotiabank Arena, downtown Toronto", "Check the Raptors schedule for an upcoming home basketball game.", ["sports"], "https://www.nba.com/raptors/tickets"],
+  ["Try indoor climbing", "Basecamp Climbing, Bloor Street West", "Check the gym's first-visit information and choose a session for your experience level.", ["sports"], "https://basecampclimbing.ca/bloor/about/"],
+  ["Book a group soccer session", "The Hangar Sport and Events Centre, Downsview Park", "Check the facility's soccer options and booking requirements for your group.", ["sports"], "https://downsviewpark.ca/things-to-do/hangar-sport-and-events-centre"],
+  ["Go for a run along the waterfront", "Martin Goodman Trail, Toronto waterfront", "Pick a section of the multi-use trail for a self-guided run.", ["sports"], "https://www.toronto.ca/services-payments/streets-parking-transportation/cycling-in-toronto/cycling-pedestrian-projects/unwin-connection-martin-goodman-trail/"],
+  // Music
+  ["Hear a concert in a waterfront garden", "Toronto Music Garden, waterfront", "Look for a seasonal Summer Music in the Garden concert on the official calendar.", ["music"], "https://harbourfrontcentre.com/series/summer-music-in-the-garden/"],
+  ["See the Toronto Symphony Orchestra", "Toronto Symphony Orchestra, Toronto", "Check the performance calendar and choose a program by composer or instrument.", ["music"], "https://my.tso.ca/"],
+  ["Hear a recital at Koerner Hall", "Royal Conservatory of Music, Toronto", "Choose an upcoming concert and see what living performers do with your favorite instrument.", ["music"], "https://www.rcmusic.com/performance/plan-your-visit/venues/koerner-hall"],
+  ["Hear a recital in an opera-house amphitheatre", "Richard Bradshaw Amphitheatre, Four Seasons Centre", "Check upcoming events in the free concert series and confirm admission details.", ["music"], "https://www.danceworks.ca/26-27-season/canadian-opera-companys-free-concert-series"],
+  ["Hear a Baroque orchestra", "Tafelmusik, Toronto", "Choose an upcoming concert if you're curious about historical instruments and styles.", ["music"], "https://my.tafelmusik.org/events"],
+  ["Hear a big band play live", "Toronto All-Star Big Band, Toronto-area venues", "Check the band's calendar and select a performance happening in Toronto.", ["music"], "https://torontoallstarbigband.com/"],
+  ["See a concert in a historic music hall", "Massey Hall, downtown Toronto", "Pick a concert from the calendar and check the genre and age details for the event.", ["music"], "https://masseyhall.mhrth.com/"],
+  ["Hear a summer chamber music performance", "Toronto Summer Music, Toronto venues", "Check festival dates for a recital or ensemble program you want to hear.", ["music"], "https://torontosummermusic.com/"],
+  ["Hear a large choir perform", "Toronto Mendelssohn Choir, Toronto venues", "Browse the season for a choral performance and confirm the venue on the listing.", ["music"], "https://tmchoir.org/"],
+  ["Hear a chamber choir concert", "Toronto Chamber Choir, Toronto venues", "Check upcoming dates for a program of early choral music.", ["music"], "https://torontochamberchoir.ca/concert-schedule/upcoming-concerts"],
+];
+
+const keywords = {
+  skating: ["skating","ice skating","ice skate","hockey","figure skating","cold"],
+  art: ["art","creative","painting","drawing","sketching","architecture","watercolor"],
+  craft: ["craft","pottery","ceramics","printmaking","making things","handiwork","decorating"],
+  books: ["book","books","bookstore","bookstores","reading","audiobooks","kindle"],
+  coffee: ["coffee","espresso","cafe","café","starbucks","mocha","caffeine","tim hortons"],
+  tea: ["tea","matcha","oolong","calm","serene","asian"],
+  outdoors: ["outdoors","nature","hike","hiking","trails","birdwatching","swimming"],
+  photography: ["photography","camera","photos","taking pictures"],
+  food: ["food","cooking","baking","market","restaurants","beli","sharing"],
+  social: ["friends","group","meeting people","drinking"],
+  shopping: ["shopping","fashion","shoes","spending money","designer clothes"],
+  dancing: ["salsa","ballet","dancing","dance","class","hip hop"],
+  theater: ["acting","drama","movies","tv shows","broadway","shows","theatre","theater"],
+  sightseeing: ["landmarks","history","guided tour","tour","walking tour"],
+  sports: ["baseball","hockey","sports","basketball","cardio","soccer","running","pickleball"],
+  music: ["concert","singing","artist","songs","instrument","violin","piano","orchestra","mozart","clarinet","flute"],
+  drinking: ["drinking","cocktail","bar","alcohol","mocktail","late night","snacks"],
+  nightlife: ["clubbing","bar","dancing","karaoke","late night"],
+  educational: ["museum","learning","discover","research","smart"],
+  customization: ["personalize","diy","crafts","arts"],
+  "video games": ["video games","arcade","games"],
+  "amusement park": ["roller coaster","carousel","bumper cars","carnival","fair"],
+  driving: ["ride","night drive","tour bus","drive in theatre","road trip"],
+  knitting: ["crochet","knitting","crafts","clothes","sewing"],
+  "self-care": ["spa","nail salon","sauna","wellness","gym","healthy","facial","sleep"],
+  winter: ["seasonal","christmas","holidays","winter","snowboarding","skiing","sledding","hot chocolate"],
+  tropical: ["vacation","beach","tanning"],
+};
+
+activities.push(
+  ["Skate by the lights at Mel Lastman Square", "Mel Lastman Square, North York", "Check the outdoor rink schedule and plan a winter skate in the square.", ["skating","winter"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Public skate in Regent Park", "Regent Park Athletic Grounds", "Check the city's public skate times and ice status before heading over.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate next to the waterfront at Sherbourne Common", "Sherbourne Common, East Bayfront", "Look up seasonal ice conditions and fit a skate into a waterfront outing.", ["skating","winter"], "https://www.waterfrontoronto.ca/our-projects/sherbourne-common"],
+  ["Skate in a downtown park near Little Italy", "Alexandra Park, Bathurst and Dundas", "Check when the outdoor rink has public skating.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate in a North York neighborhood", "Irving W. Chapley Park, North York", "Look up the rink status and choose a public skating session.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate at the Paul Quarrington rink", "College Park, downtown Toronto", "Use the rink listing to plan an outdoor session downtown.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate in Cedarvale", "Phil White Arena, Cedarvale", "Look up an indoor public skating session at the arena.", ["skating"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/ice-snow-activities/public-leisure-skating/"],
+  ["Skate at Dieppe Park", "Dieppe Park, East York", "Check neighborhood rink hours and pick a public session.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate at Giovanni Caboto", "Giovanni Caboto Rink, Earlscourt Park", "Try a public skate and check the rink status before leaving.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Skate at West Mall Rink", "West Mall Rink, Etobicoke", "Check the public schedule for this west-end outdoor rink.", ["skating"], "https://www.toronto.ca/data/parks/prd/facilities/outdoor-rinks/index.html"],
+  ["Explore an artist-run exhibition", "A Space Gallery, 401 Richmond Street West", "Visit a current exhibition and look for the artist's point of view in the work.", ["art"], "https://aspacegallery.org/"],
+  ["Explore disability arts", "Tangled Art + Disability, 401 Richmond Street West", "Check the exhibition calendar and the gallery's accessibility resources before visiting.", ["art","educational"], "https://tangledarts.org/visit-tangled/"],
+  ["Discover an artist collective’s current show", "Red Head Gallery, 401 Richmond Street West", "See which artist is exhibiting and spend time with one piece.", ["art"], "https://www.redheadgallery.org/"],
+  ["See work at an artist-led space", "YYZ Artists' Outlet, 401 Richmond Street West", "Browse the program for exhibitions at this artist-led gallery.", ["art"], "https://yyzartistsoutlet.org/"],
+  ["Look for architectural details in an arts building", "401 Richmond Street West", "Make a self-guided visit to look at the building's industrial details and see which galleries are open.", ["art","photography","sightseeing"], "https://401richmond.com/visit/"],
+  ["Visit an art exhibition at Koffler Arts", "Koffler Arts, Toronto", "Look up a current visual arts exhibition and learn about the artists or subject.", ["art","educational"], "https://www.kofflerarts.org/"],
+  ["Explore a neighborhood arts centre’s gallery", "Cedar Ridge Creative Centre, Scarborough", "Check the city's gallery schedule and see what's on at the historic arts centre.", ["art"], "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/"],
+  ["See exhibitions at the Etobicoke Civic Centre gallery", "Etobicoke Civic Centre Art Gallery", "Find the current show and check public gallery hours.", ["art"], "https://www.toronto.ca/explore-enjoy/history-art-culture/cultural-centres-galleries/"],
+  ["Find public art to sketch or photograph", "Toronto Public Art Map", "Pick a few works in one neighborhood and sketch or photograph the details that catch your eye.", ["art","photography"], "https://www.toronto.ca/explore-enjoy/history-art-culture/public-art/public-art-map/"],
+  ["Follow a theme at the AGO", "Art Gallery of Ontario, Dundas Street West", "Choose a thread such as landscapes or portraiture and find examples on your visit.", ["art","educational"], "https://ago.ca/visit/hours-location-admission"],
+  ["Design and tuft a small rug", "Chillax Studio, Toronto", "Choose colors and a simple pattern for a booked tufting session.", ["craft","customization"], "https://www.chillaxstudio.ca/"],
+  ["Make a mosaic lamp", "Chillax Studio, Toronto", "Plan a color palette and arrange pieces into a lamp design in a workshop.", ["craft","customization"], "https://www.chillaxstudio.ca/"],
+  ["Make a personal silver ring", "The Devil's Workshop, Queen Street West", "Check the workshop calendar for a class that lets you make a ring.", ["craft","customization"], "https://thedevilsworkshop.ca/"],
+  ["Explore a candle-making session", "Yummi Candles, Distillery District", "Check whether a Toronto workshop is available for choosing scents and pouring a candle.", ["craft","customization"], "https://www.yummicandles.ca/"],
+  ["Design a small laser-cut project", "Toronto Public Library Fabrication Studio", "Check orientation and booking requirements before planning a personalized object.", ["craft","customization"], "https://tpl.ca/using-the-library/computer-services/digital-innovation-services/fabrication-studio/"],
+  ["Plan a woodworking project", "Toronto Crafts, Toronto", "Choose a listed woodworking class that suits your experience and check age requirements.", ["craft","customization"], "https://www.torontocrafts.ca/collections/woodwork"],
+  ["Sew a project in a studio class", "Sew Be It Studio, Toronto", "Choose a suitable sewing class or camp and work on an item you can take home.", ["craft","knitting","customization"], "https://sewbeitstudio.com/classes/"],
+  ["Select fabric for a sewing project", "Fabric Spark, Toronto", "Compare fabrics and choose supplies for a small sewing project.", ["craft","knitting","shopping"], "https://fabricspark.com/pages/about-us"],
+  ["Build a watercolor kit", "Gwartzman's Art Supplies, Toronto", "Pick paper, a brush, and a small color palette for a project of your own.", ["craft","customization","shopping"], "https://gwartzmans.com/pages/shop-art-supplies"],
+  ["Find a pottery class by technique", "Toronto Potters' class listings", "Use the local listings to choose a Toronto class in a clay technique you'd like to learn.", ["craft","educational"], "https://torontopotters.com/classes"],
+  ["Find a horror novel", "Little Ghosts Books, Dundas Street West", "Browse an independent horror bookshop for a story you would take on a trip.", ["books"], "https://www.littleghostsbooks.com/"],
+  ["Look for an unusual used book", "Sellers & Newel Second-Hand Books, College Street", "Browse the shelves for an older edition or an unexpected read.", ["books"], "https://www.sellersandnewel.com/"],
+  ["Browse a neighborhood secondhand selection", "The Great Escape Book Store, Kingston Road", "Look for a used book in this east-end shop.", ["books"], "https://www.greatescapebookstore.com/contact"],
+  ["Find a used book on Bloor", "Doug Miller Books, 650 Bloor Street West", "Spend time browsing the shelves for a title you've wanted to try.", ["books"], "https://www.dougmillerbooks.com/"],
+  ["Explore an independent bookseller’s picks", "Flying Books, Toronto", "Check current shop locations and choose a book for the rest of your trip.", ["books"], "https://flyingbooks.ca/"],
+  ["Hunt for a library book-sale find", "Toronto Public Library book sales", "Check for a sale in Toronto and browse for a low-cost book to take home.", ["books","shopping"], "https://tpl.ca/support-us/book-sales/"],
+  ["Take a quiet reading break in a historic library", "Bloor/Gladstone Library", "Use the branch's study or reading space for a quiet break between outings.", ["books","self-care"], "https://tpl.ca/locations/bl/"],
+  ["Visit a neighborhood library on a self-guided reading break", "Runnymede Library, Bloor West Village", "Check branch hours, pick a book to read on-site, and spend a little time in the reading room.", ["books"], "https://tpl.ca/locations/RN/"],
+  ["Find your next graphic novel", "The Beguiling, Toronto", "Explore a specialty comics and graphic novel shop.", ["books"], "https://corpse.ca/index.php/about/about-beguiling"],
+  ["Take a reading break in a downtown reference library", "Toronto Reference Library, Yonge Street", "Pick a subject and browse the public reference shelves or study spaces.", ["books"], "https://tpl.ca/using-the-library/study-space/"],
+  ["Stop for an espresso in a historic storefront", "Dineen Coffee Company, downtown Toronto", "Choose a drink at the Yonge Street café and look around the interior.", ["coffee"], "https://dineencoffee.com/store.php"],
+  ["Visit a Cabbagetown espresso bar", "Jet Fuel Coffee, Parliament Street", "Plan a quick coffee stop while exploring the neighborhood.", ["coffee"], "https://www.jetfuelcoffee.com/"],
+  ["Have coffee in the Distillery District", "Balzac's Coffee Roasters, Distillery District", "Pick up a coffee during a walk through the former distillery.", ["coffee"], "https://balzacs.com/pages/cafe-locations"],
+  ["Try a café in Kensington Market", "Jimmy's Coffee, Kensington Market", "Choose a drink and make a brief café stop while exploring the neighborhood.", ["coffee"], "https://www.jimmyscoffee.ca/locations"],
+  ["Try a cardamom coffee", "Hailed Coffee, Toronto", "Check the menu for the café's take on cardamom-flavored coffee.", ["coffee","drinking"], "https://hailed.ca/pages/location"],
+  ["Find a Toronto espresso bar", "Dark Horse Espresso Bar, Toronto", "Use the venue list to choose a branch and try an espresso-based drink.", ["coffee"], "https://darkhorseespresso.com/pages/locations"],
+  ["Visit a longstanding Leslieville café", "Tango Palace Coffee Company, Queen Street East", "Pair a coffee with a walk around Leslieville.", ["coffee"], "https://visitleslieville.ca/listings/tango-palace/"],
+  ["Take a café break in Summerhill", "Boxcar Social Summerhill", "Visit during café hours for a coffee stop in the neighborhood.", ["coffee"], "https://boxcarsocial.ca/pages/summerhill"],
+  ["Try hot chocolate and compare cacao flavors", "Soul Chocolate, Toronto", "Use the shop listing to plan a cacao-focused drinks stop.", ["drinking"], "https://www.soulchocolate.com/collections/retail"],
+  ["Visit a Junction coffee roaster", "Hale Coffee, 300 Campbell Avenue", "Try a drink at the Junction location and check its current shop hours.", ["coffee"], "https://www.halecoffee.com/pages/all-locations"],
+  ["Choose a bubble tea topping", "Chatime, McNicoll Avenue", "Make your own flavor combination by choosing a tea and topping.", ["tea","drinking"], "https://chatime.ca/store/toronto-mcnicoll/"],
+  ["Try a milk tea combination", "Gong Cha, Toronto locations", "Pick a Toronto store and try a different milk tea or topping.", ["tea"], "https://gong-cha.ca/contact-us/"],
+  ["Try fruit tea", "CoCo Bubble Tea, Toronto locations", "Explore a fruit-tea option and choose your preferred sweetness if offered.", ["tea"], "https://www.coco-tea.com/stores.aspx?BigCatID=ca434b55-4ba7-4c34-bdcb-b989e73e4a17&CatID=36816e16-e21c-473b-8bd1-0aaf505a74ac&b=1&c=6&p=1&tp=4"],
+  ["Compare a milk tea and a fruit tea", "The Alley, Toronto locations", "Pick a Toronto shop and choose a tea style new to you.", ["tea"], "https://www.the-alley.ca/?C=M%3BO%3DD"],
+  ["Try a brewed-to-order tea", "Presotea, Toronto locations", "Choose a Toronto branch and try one of the brewed tea choices.", ["tea"], "https://www.presotea.ca/locations/"],
+  ["Take a slow tea break", "Bampot House, Toronto", "Check the venue's tea menu and plan a quiet daytime tea break.", ["tea","self-care"], "https://www.bampottea.com/"],
+  ["Look for Japanese tea stocked by a local shop", "Momo Tea stockists, Toronto", "Use Momo Tea's stockist list to find a Toronto shop and check what it carries.", ["tea"], "https://www.momotea.ca/store"],
+  ["Try tea on the Danforth", "Tsaa Tea Shop, Danforth Avenue", "Browse the menu for a tea or fruit drink that looks new to you.", ["tea","drinking"], "https://www.ubereats.com/ca/store/tsaa-tea-shop/5-GZ80GRQoyRxSWzf8sLJw?isMatchbox=true"],
+  ["Build a takeaway tea-and-dessert pairing", "mon K pâtisserie, East York", "Check the listed tea stockist and pair a takeaway Japanese tea with a pastry if available.", ["tea"], "https://www.momotea.ca/store"],
+  ["Try a different bubble tea topping", "Real Fruit Bubble Tea, Dufferin Mall", "Choose a tea-based drink and a topping at the Dufferin Mall location.", ["tea"], "https://www.doordash.com/en/business/real-fruit-bubble-tea-canada-109246/"],
+  ["Photograph the wooded ravine", "Glen Stewart Ravine, Beaches", "Stay on marked paths and use the changing light as a subject.", ["outdoors","photography"], "https://www.tclf.org/landscapes/glen-stewart-park"],
+  ["Explore a creek-side trail", "Taylor Creek Park, East York", "Choose a section of the valley trail after checking the city's trail information.", ["outdoors"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/parks-and-recreation-facilities/trails/?WT.rd_id=%2Fparks%2Ftrails%2Fdiscover.htm."],
+  ["Follow paths through a ravine", "Cedarvale Ravine, Toronto", "Plan a self-guided walk through the ravine and adjacent park paths.", ["outdoors"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/parks-and-recreation-facilities/trails/?WT.rd_id=%2Fparks%2Ftrails%2Fdiscover.htm."],
+  ["Walk a Don Valley woodland route", "Crothers Woods, Toronto", "Check the trail map and choose a route that fits your experience.", ["outdoors"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/parks-and-recreation-facilities/trails/?WT.rd_id=%2Fparks%2Ftrails%2Fdiscover.htm."],
+  ["Photograph a garden landscape", "Edwards Gardens, Toronto", "Follow the public paths and look for contrasts between cultivated beds and the ravine landscape.", ["outdoors","photography"], "https://torontobotanicalgarden.ca/plan-your-visit/what-to-know-before-you-go/"],
+  ["Photograph the bluffs from the park below", "Bluffer's Park, Scarborough", "Use public park areas for views of the formations and stay on designated paths.", ["outdoors","photography"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/scarborough-bluffs/"],
+  ["Visit a small working farm in the city", "Riverdale Farm, Cabbagetown", "Walk the grounds during visiting hours and look for the animals visible that day.", ["outdoors"], "https://riverdalefarmtoronto.ca/"],
+  ["Take a sandy waterfront walk", "Cherry Beach, Port Lands", "Pick a warm day for a walk beside the shore, and check local conditions.", ["outdoors","tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Visit a beach at the city’s west edge", "Marie Curtis Park Beach, Etobicoke", "Explore the waterfront park and spend time on the beach during public hours.", ["outdoors","tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Go for a lakeside beach walk", "Rouge Beach, Scarborough", "Check access and conditions before planning time near the lake and marsh.", ["outdoors","tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Photograph Victorian stonework", "Toronto Necropolis, Cabbagetown", "Explore the cemetery respectfully during visiting hours and look for carved architectural details.", ["photography","sightseeing"], "https://www.mountpleasantgroup.com/locations/toronto-necropolis"],
+  ["Photograph the railpath’s urban details", "West Toronto Railpath, Junction Triangle", "Check access and photograph textures, bridges, and rail infrastructure from the public path.", ["photography"], "https://www.railpath.ca/visit"],
+  ["Photograph waterfront reflections", "Sherbourne Common, Toronto", "Use the public waterfront spaces for a self-guided study of reflections and lines.", ["photography"], "https://tpl.ca/using-the-library/services/piano-practice-rooms/"],
+  ["Photograph a light installation after dark", "The Bentway, Fort York Boulevard", "Check the event calendar for an installation and see how it looks at different times of day.", ["photography"], "https://thebentway.ca/whats-on/"],
+  ["Share dishes at a food hall", "Waterworks Food Hall, Toronto", "Pick a few counters and share a meal when everyone wants something different.", ["food","social"], "https://www.waterworksfoodhall.com/visit-us"],
+  ["Split Italian street festival snacks", "Taste of Little Italy, College Street", "Go during the festival and choose a few things to share as you explore.", ["food","social"], "https://www.tolittleitaly.com/events/taste-of-little-italy"],
+  ["Make a self-guided savory snack walk", "Kensington Market", "Choose a few small food shops and map a short tasting loop.", ["food"], "https://www.toronto-bia.com/find-a-bia/bias/kensington-market/"],
+  ["Compare international snacks downtown", "World Food Market, downtown Toronto", "Check current vendors and try a dish from a stall that catches your eye.", ["food"], "https://www.torontodine.com/2186430741447217/World-Food-Market"],
+  ["Choose a meal in Wexford Heights", "Wexford Heights, Scarborough", "Use the neighborhood directory to plan a visit to a local food business.", ["food"], "https://www.toronto-bia.com/find-a-bia/bias/wexford-heights/"],
+  ["Try Filipino street food", "Kanto, Toronto", "Check the current menu for a dish new to you and make a takeaway stop.", ["food","tropical"], "https://titaflips.com/kanto/"],
+  ["Split a late dessert", "D Spot Dessert Café, Toronto locations", "Choose a Toronto branch, check its evening hours, and share a dessert.", ["food"], "https://dspotdessert.com/locations/"],
+  ["Pick a local ice cream flavor", "Ed's Real Scoop, Toronto locations", "Find a Toronto location and pick a locally made ice cream flavor.", ["food"], "https://www.edsrealscoop.com/locations"],
+  ["Explore shops and independent food pop-ups", "STACKT market, Bathurst Street", "Check the venue’s current food pop-ups and plan a snack stop.", ["food"], "https://stacktmarket.com/visit/toronto/"],
+  ["Make a coffee-and-pastry break", "FIKA Café, Kensington Market", "Check the café menu for a pastry and drink pairing.", ["food","coffee","drinking"], "https://www.fika.ca/"],
+  ["Team up in a VR game", "Sandbox VR, Toronto", "Pick a cooperative game and check the posted age and booking requirements.", ["social","video games"], "https://sandboxvr.com/ca/toronto?lang=en"],
+  ["Book a local gaming session with friends", "Invictus Game Station, Toronto", "Pick a game you want to play together and check the station's access rules.", ["social","video games"], "https://invictusgamestation.com/"],
+  ["Play at the CNE Gaming Garage", "Gaming Garage, Exhibition Place", "Look for a multiplayer activity or competition you can enjoy with friends when the fair is on.", ["social","video games"], "https://www.theex.com/attractions/gaming-garage/"],
+  ["Try an arcade outing with family", "Happy Kingdom, Stock Yards Village", "Check the arcade’s opening hours and choose a couple of games to play together.", ["social","video games"], "https://www.stockyardsvillage.com/store/happy-kingdom-playground-arcade"],
+  ["Go to a virtual-reality arcade", "VRCADE, Toronto", "Choose a group game and check booking and age requirements first.", ["social","video games"], "https://www.vrcade.ca/contact-us"],
+  ["Play mini-golf together", "Par-Tee Putt, Toronto", "Look for designated all-ages hours, if offered, and check the current entry rules.", ["social"], "https://www.parteeputt.com/toronto/new-faq"],
+  ["Bounce together at a trampoline park", "Sky Zone Toronto", "Choose a public session and check the park’s age and waiver rules.", ["social","sports"], "https://www.skyzone.com/ca-toronto/events-calendar/"],
+  ["Sing karaoke in a private room", "Echo Karaoke, Toronto", "Ask about booking an unlicensed room and confirm age rules before choosing a time.", ["social","nightlife","music"], "https://www.echo-karaoke.com/information"],
+  ["Browse secondhand fashion by neighborhood", "Common Sort, Toronto locations", "Pick a store and try building an outfit from the secondhand racks.", ["shopping"], "https://www.commonsort.com/"],
+  ["Look for a vintage outfit", "I Miss You Vintage, Ossington Avenue", "Browse the shop's vintage clothing and accessories.", ["shopping"], "https://imissyouvintage.com/pages/contact"],
+  ["Browse a Toronto clothing label's shop", "Province of Canada, Toronto", "Check the Toronto shop hours and look at the brand's range of everyday clothing.", ["shopping"], "https://provinceofcanada.com/pages/contact"],
+  ["Explore work by independent jewelry designers", "Made You Look, Queen Street West", "Compare styles and ask about making or adapting a piece if that service suits your plans.", ["shopping","customization"], "https://www.madeyoulook.ca/pages/contact"],
+  ["Browse independent Parkdale storefronts", "Parkdale, Queen Street West", "Pick a few shops from the neighborhood's business district and make a walk of it.", ["shopping"], "https://www.toronto.ca/business-economy/business-improvement-areas/bia-list/bia-list-q-y/"],
+  ["Find retro games and consoles", "A&C Games, Toronto", "Browse older titles and see what is available for familiar and unfamiliar systems.", ["shopping","video games"], "https://acgamesonline.com/pages/about-us"],
+  ["Hunt for a vintage game in Scarborough", "Retro Game Bros, Scarborough", "Look for a game you've always wanted to try and check the store's used inventory.", ["shopping","video games"], "https://www.retrogamebros.ca/"],
+  ["Learn a hip-hop combination", "Run The Flex, Toronto", "Find a beginner class on the schedule and check its age guidance.", ["dancing"], "https://runtheflex.com/"],
+  ["Try a dance-and-fitness class", "The Pink Studio, Toronto", "Choose a class if you meet its posted age requirements.", ["dancing"], "https://www.thepinkstudio.ca/"],
+  ["Take a drop-in technique class", "Metro Movement, Toronto", "Look at the studio schedule and pick a style and level that suit you.", ["dancing"], "https://metromovement.com/"],
+  ["Work on a ballet technique", "Dance Teq, Toronto", "Check the studio's class levels and timings for an appropriate session.", ["dancing"], "https://www.danceteq.com/"],
+  ["Learn choreography in a drop-in", "The Underground Dance Centre, Toronto", "Browse current classes for a style you want to try.", ["dancing"], "https://www.theundergrounddance.com/"],
+  ["Pick a class through Dance for Life", "Canada's National Ballet School, Toronto", "Look through available public programs to find an age-appropriate dance class.", ["dancing"], "https://www.nbs-enb.ca/dance-for-life/"],
+  ["Try a city-run dance program", "Toronto community centres", "Filter the city’s dance programs for a style, venue, and age group that works for you.", ["dancing"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/arts-hobbies-interests/dance-programs/"],
+  ["Try an introductory ballroom lesson", "Toronto Dance Spot, Toronto", "Check the beginner schedule and ask which class suits your age and experience.", ["dancing"], "https://socialballroom.ca/"],
+  ["Watch dance choreography in a cinema event", "Cineplex Toronto locations", "Check the event listings for a filmed dance or ballet performance during your visit.", ["dancing"], "https://www.cineplex.com/events"],
+  ["Find a production with live choreography", "Mirvish theatres, Toronto", "Look for a musical with dance in the current program and check the venue.", ["dancing"], "https://www.mirvish.com/visit/theatres"],
+  ["See a repertory screening on Bloor", "Paradise Theatre, Bloor Street West", "Choose an evening screening or other public event from the venue calendar.", ["theater","nightlife"], "https://paradiseonbloor.com/home/"],
+  ["Pick a documentary screening", "Hot Docs Ted Rogers Cinema, Toronto", "Check the cinema program for an eligible documentary screening.", ["theater"], "https://hotdocs.ca/venues"],
+  ["Catch an evening film at Carlton Cinema", "Imagine Cinemas Carlton, College Street", "Look up a showtime and choose a movie that fits your interests.", ["theater","nightlife"], "https://imaginecinemas.com/cinema/carlton/"],
+  ["See a play at Hart House", "Hart House Theatre, University of Toronto", "Pick a performance from the theatre's listings and check ticket information.", ["theater"], "https://harthouse.ca/theatre/pricing"],
+  ["Find an independent production in Parkdale", "The Assembly Theatre, Toronto", "See which production is playing in the small venue and check the show schedule.", ["theater"], "https://www.theassemblytheatre.com/"],
+  ["Explore the Alumnae Theatre season", "Alumnae Theatre, Toronto", "Check the company’s season for a mainstage show or reading.", ["theater"], "https://alumnaetheatre.com/"],
+  ["Catch Shakespeare outdoors", "High Park Amphitheatre", "Check the seasonal program and choose an evening performance if one is offered.", ["theater","nightlife"], "https://www.canadianstage.com/plan-your-visit/venues-directions/high-park-amphitheatre"],
+  ["See a screening in Yorkville", "Cineplex Varsity, Toronto", "Check the listings for an eligible standard screening.", ["theater"], "https://www.cineplex.com/theatre/cineplex-cinemas-varsity-and-vip"],
+  ["Pick a program at a historic Little Italy venue", "The Royal, College Street", "Check public events at the historic venue and look for a screening or stage event.", ["theater"], "https://theroyal.to/mission/"],
+  ["Watch a movie outdoors", "Christie Pits, Toronto", "Check Toronto Outdoor Picture Show’s seasonal program and bring a mat or blanket if recommended.", ["theater","nightlife"], "https://www.topictureshow.com/christie-pits"],
+  ["Explore a historic North York farmhouse", "Gibson House Museum, North York", "Check opening details and explore what the house reveals about its former occupants.", ["sightseeing","educational"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/"],
+  ["Visit a historic schoolhouse", "Zion Schoolhouse, North York", "Check when the site opens to visitors and see how the old school was arranged.", ["sightseeing","educational"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/"],
+  ["Visit a historic lodge in a park", "Colborne Lodge, High Park", "Check the museum’s hours to learn about the house and its relationship to the park.", ["sightseeing"], "https://www.toronto.ca/explore-enjoy/history-art-culture/museums/"],
+  ["Explore a living-history village", "The Village at Black Creek, Toronto", "Use the operator’s calendar to choose a public opening or historical program.", ["sightseeing","educational"], "https://trca.ca/news/introducing-the-village-at-black-creek/"],
+  ["Compare miniature landmarks", "Little Canada, downtown Toronto", "Pick out details in the scale models and compare them with places you've seen in person.", ["sightseeing","educational"], "https://little-canada.ca/why-little-canada-is-torontos-top-indoor-attraction-that-you-cant-miss/"],
+  ["Follow fashion history through footwear", "Bata Shoe Museum, Bloor Street West", "Choose an exhibition and look for what the shoes reveal about a period or place.", ["sightseeing","educational"], "https://batashoemuseum.ca/visit-us/"],
+  ["Take a hop-on, hop-off bus tour", "City Sightseeing Toronto", "Check the route, seasonal schedule, and boarding points before booking.", ["sightseeing","driving"], "https://citysightseeingtoronto.com/schedule/"],
+  ["See the skyline from a harbor boat", "Toronto Harbour, downtown waterfront", "Take a sightseeing cruise and look for landmarks called out along the route.", ["sightseeing","driving"], "https://citycruises.com/tickets/toronto/toronto-60-minute-sightseeing-harbour-tour"],
+  ["Try a public pickleball court", "Toronto municipal pickleball courts", "Use the city directory to find an open pickleball court that fits your route.", ["sports"], "https://www.toronto.ca/data/parks/prd/facilities/pickleball-court/index.html"],
+  ["Try a supervised climbing setup", "Rock Oasis, Toronto", "Check the gym's visitor information and choose a climbing option for your skill level.", ["sports"], "https://www.rockoasis.com/"],
+  ["Try bouldering in Etobicoke", "Boulderz Climbing Centre, Etobicoke", "Look up a beginner visit or introduction and read the venue's access rules.", ["sports"], "https://boulderzclimbing.com/"],
+  ["Swim laps at a community sports venue", "Toronto Pan Am Sports Centre, Scarborough", "Check lane-swim drop-in times and admission requirements.", ["sports","self-care"], "https://www.tpasc.ca/portal/city-toronto/programs/drop"],
+  ["Try a city skatepark", "Toronto municipal skateparks", "Use the city skatepark list to choose a site appropriate for your experience.", ["sports"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/sports/skateboarding-bmx-mountain-biking/"],
+  ["Try a public BMX or mountain-bike area", "Toronto municipal cycling parks", "Look up a city riding facility and choose terrain to match your experience.", ["sports"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/sports/skateboarding-bmx-mountain-biking/?WT.rd_id=%2Fexplore-enjoy%2Frecreation%2Fskateboarding-bmx-mountain-biking%2F"],
+  ["Try a community-centre fitness class", "Toronto recreation facilities", "Use the city fitness finder to choose a class suited to your age and experience.", ["sports","self-care"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/fitness/"],
+  ["Explore a city paddle program", "Toronto municipal paddle sports locations", "Check which city lessons or programs are available and follow equipment and age requirements.", ["sports"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/swim-water-activities/paddle-sports/"],
+  ["Try a public golf course", "Toronto municipal golf courses", "Use the city golf listing to find a course and check beginner access and tee times.", ["sports"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/sports/golf/?WT.rd_id=%2Fparks%2Fgolf%2Fscarlett%2F"],
+  ["Hear jazz at a public festival", "Toronto Jazz Festival, Toronto", "Check the current festival schedule and look for a daytime or all-ages show.", ["music"], "https://torontojazz.com/faq/"],
+  ["Hear an outdoor summer concert", "Edwards Summer Music Series, Toronto Botanical Garden", "Check the seasonal concert schedule and choose a program at the garden.", ["music"], "https://torontobotanicalgarden.ca/enjoy/special-events/edwards-summer-music-series/"],
+  ["Explore a neighborhood music festival", "Sounds of Leslieville & Riverside, Toronto", "Look up the festival dates and find a public performance that appeals to you.", ["music"], "https://www.beachesjazz.com/sounds-of-leslieville"],
+  ["Hear a chamber ensemble downtown", "Music Toronto, Toronto", "Look for a recital in the season listing and confirm the concert venue on the ticket page.", ["music"], "https://musictorontoconcerts.com/2026-27-subscriptions"],
+  ["Hear experimental music", "The Music Gallery, Toronto", "Find a concert that uses an unfamiliar instrument, genre, or sound.", ["music"], "https://musicgallery.org/"],
+  ["Hear a lunchtime recital", "St. James Cathedral, downtown Toronto", "Check the cathedral's recital schedule for a public lunchtime performance.", ["music"], "https://stjamescathedral.ca/events/recitals/"],
+  ["Try a library piano practice session", "Toronto Public Library piano practice rooms", "Check the library's booking and eligibility requirements before planning time at a piano.", ["music"], "https://tpl.ca/using-the-library/services/piano-practice-rooms/"],
+  ["Explore a contemporary music performance", "Soundstreams, Toronto", "Browse the season for a new-music program and confirm its venue and dates.", ["music"], "https://soundstreams.ca/"],
+  ["Hear music from a new tradition", "Small World Music, Toronto", "Browse public shows and choose a performer or musical tradition you'd like to hear.", ["music"], "https://smallworldmusic.com/centre"],
+  ["Make a smoothie stop", "Village Juicery, Toronto locations", "Choose a Toronto branch and try a fruit or vegetable smoothie.", ["drinking"], "https://www.villagejuicery.com/pages/locations"],
+  ["Try a cold-pressed juice", "Greenhouse, Toronto stockists", "Use the stockist locator to find a Toronto stop and try a juice flavor new to you.", ["drinking","self-care"], "https://www.greenhouse.ca/pages/locations"],
+  ["Try cacao drinking chocolate", "ChocoSol Traders, Toronto", "Check the shop’s current selection for drinking chocolate to try during the colder months.", ["drinking","winter"], "https://chocosoltraders.com/pages/findus"],
+  ["Build a milkshake flavor combination", "Holy Shakes, Toronto locations", "Check the branch finder for a Toronto shop and choose a milkshake flavor.", ["drinking"], "https://holyshakes.ca/locations/"],
+  ["Take a streetcar to holiday lights", "Toronto TTC holiday routes", "Use the TTC holiday event guide to pair an evening streetcar ride with a public light display.", ["nightlife","driving"], "https://www.ttc.ca/riding-the-ttc/Updates/Take-the-TTC-to-holiday-events-across-the-city"],
+  ["Visit an aquarium in the evening", "Ripley's Aquarium of Canada, downtown Toronto", "Check evening admission times and look for a marine species you haven't seen before.", ["nightlife","educational"], "https://www.ripleys.com/attractions/ripleys-aquarium-of-canada?trk=public_post_comment-text"],
+  ["See an overnight public art exhibition", "Nuit Blanche Toronto, Toronto", "On festival night, choose an installation and check how late it is open.", ["nightlife"], "https://www.toronto.ca/business-economy/partnerships-sponsorships-donations/sponsor/major-festivals-events/nuit-blanche-toronto/"],
+  ["See holiday lights around City Hall", "Cavalcade of Lights, Nathan Phillips Square", "Check the season dates and choose an evening for a public lights outing.", ["nightlife","winter"], "https://www.toronto.ca/news/cavalcade-of-lights-to-brighten-nathan-phillips-square-this-holiday-season/"],
+  ["Walk through castle holiday lights", "Casa Loma, Toronto", "Choose a seasonal evening event and check dates, ticketing, and admission information.", ["nightlife","winter"], "https://casaloma.ca/project/christmas-at-the-castle/"],
+  ["Make an architecture photo study at the waterfront", "Music Garden and surrounding waterfront paths", "Frame curved paths, shoreline views, and nearby structures from public areas.", ["photography"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/gardens-and-horticulture/public-gardens/"],
+  ["Choose materials for a personalized print", "Above Ground Art Supplies, Toronto", "Pick a paper, pen, or ink combination for a card or print you want to make yourself.", ["customization"], "https://www.abovegroundartsupplies.com/locations/"],
+  ["Pick yarn in Kensington Market", "Yarns Untangled, Kensington Market", "Compare fibers and choose yarn for a small knitting or crochet project.", ["knitting"], "https://yarnsuntangled.com/"],
+  ["Choose wool at a Toronto yarn shop", "Romni Wools, Toronto", "Take a project idea and look for a fiber and color that fit it.", ["knitting"], "https://www.romniwools.ca/pages/contact-us"],
+  ["Match yarn to a wearable project", "Knit-O-Matic, Toronto", "Browse yarn by weight or texture and choose a simple pattern to try.", ["knitting"], "https://knitomatic.com/pages/location"],
+  ["Plan a crochet project in North York", "The Knitting Loft, Toronto", "Bring a project idea and explore yarn and tools that fit your plan.", ["knitting"], "https://theknittingloft.ca/pages/contact"],
+  ["Choose yarn and fabric for a project pickup", "EweKnit & Craft, 832 Bloor Street West", "Check the shop's current pickup arrangements and pre-order yarn or fabric for a project.", ["knitting"], "https://eweknit.co/pages/news"],
+  ["Make a list for a yarn shop visit", "The Yarn Guy, Scarborough", "Check current shop hours and compare yarn weights for a practical project.", ["knitting"], "https://www.ravelry.com/shops/the-yarn-guy"],
+  ["Look for a library knitting circle", "Toronto Public Library branches", "Use the events calendar to look for an upcoming knitting or crochet circle at a Toronto branch.", ["knitting"], "https://tpl.ca/programs-and-classes/"],
+  ["Join a city needlework program", "Toronto recreation centres", "Check the craft listings for knitting or needlework programs appropriate for your age and skill level.", ["knitting"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/arts-hobbies-interests/crafts-visual-arts/"],
+  ["Take a quiet walk through the public labyrinth", "Trinity Square, downtown Toronto", "Follow the stone path at your own pace during a short break from downtown sightseeing.", ["self-care"], "https://labyrinthlocator.org/labyrinth/toronto-public-labyrinth/"],
+  ["Book a manicure", "The Spa at Four Seasons Toronto, Yorkville", "Review the nail services and ask about age requirements and appointment availability.", ["self-care"], "https://www.fourseasons.com/toronto/spa/nail_bar/"],
+  ["Choose a beginner yoga session", "YMCA Toronto locations", "Check the current schedule, access rules, and age eligibility for a suitable class.", ["self-care"], "https://ymcaschedule.ca/"],
+  ["Take an indoor track walk", "Toronto Pan Am Sports Centre, Scarborough", "Look up drop-in track times and accessibility details for a gentle indoor walk.", ["self-care"], "https://www.tpasc.ca/item/drop-walking-track-all-access"],
+  ["Unwind with a leisure swim", "Regent Park Aquatic Centre, Toronto", "Check the current leisure-swim schedule and choose an appropriate public session.", ["self-care"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/swim-water-activities/drop-in-swimming/"],
+  ["Visit a tropical greenhouse", "Centennial Park Conservatory, Etobicoke", "Check opening conditions and spend time with the tropical plants in the greenhouse.", ["tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/gardens-and-horticulture/conservatories/centennial-park-conservatory/"],
+  ["Explore a tropical animal pavilion", "Toronto Zoo, Indo-Malaya", "Check which habitats are open and spend time learning about a tropical species.", ["tropical"], "https://www.torontozoo.com/animals/indo-malaya"],
+  ["Picnic by the water near Sunnyside", "Sunnyside Beach, west Toronto", "Pack a picnic and take a lakeside stroll in warm weather.", ["tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Spend a warm afternoon on Ward's Island", "Ward's Island Beach, Toronto Islands", "Check ferry times and beach notices before planning a day on the island.", ["tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Explore the beach at Gibraltar Point", "Gibraltar Point Beach, Toronto Islands", "Plan a shoreline stroll using the city's beach and access information.", ["tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Visit the waterfront in the Beaches", "Kew-Balmy Beach, Toronto", "Take a boardwalk walk and find a spot to sit by the lake.", ["tropical"], "https://www.toronto.ca/explore-enjoy/parks-recreation/places-spaces/beaches-gardens-attractions/beaches/"],
+  ["Find a used video game downtown", "Game Shack, Toronto", "Check the store’s current hours and look for a used game in a genre you enjoy.", ["video games"], "https://www.gameshack.ca/pages/store-location"],
+  ["Try a pinball table", "Meeplemart, Toronto", "Check the shop's pinball access rules and pick a machine to try.", ["video games"], "https://www.meeplemart.com/pinball-at-meeplemart.aspx"],
+  ["Play arcade games before a movie", "Participating Cineplex Toronto venues", "Use the arcade locator to confirm a participating Toronto venue and check current access.", ["video games"], "https://www.cineplex.com/promos/cineplex-arcade-zone-redemption-locations"],
+  ["Take a streetcar from downtown to the Beaches", "TTC 501 Queen, Toronto", "Check diversions and choose a section of the Queen route for a self-guided ride.", ["driving"], "https://www.ttc.ca/routes-and-schedules/501/0"],
+  ["Take a streetcar ride through older neighborhoods", "TTC 506 Carlton, Toronto", "Choose a section of the route and look for places you'd like to return to on foot.", ["driving"], "https://www.ttc.ca/routes-and-schedules/506"],
+  ["Ride the King streetcar and explore by foot", "TTC 504 King, Toronto", "Pick a section of the route based on service notices and get off at a neighborhood you'd like to explore.", ["driving"], "https://www.ttc.ca/routes-and-schedules/504/0/3073"],
+  ["Take a streetcar through Chinatown", "TTC 510 Spadina, Toronto", "Use the route information to plan a short ride with a neighborhood stop.", ["driving"], "https://www.ttc.ca/routes-and-schedules/510/1"],
+  ["Take a waterfront streetcar ride", "TTC 509 Harbourfront, Toronto", "Check service updates and look out for waterfront stops along the route.", ["driving"], "https://www.ttc.ca/routes-and-schedules/509/0/14850"],
+  ["Ride the train between Union and Weston", "UP Express, Toronto", "Check fares and schedules for a short rail trip within the city.", ["driving"], "https://www.upexpress.com/en/up-express-stations"],
+  ["Take a Toronto Islands ferry ride", "Jack Layton Ferry Terminal, Toronto", "Choose a ferry route and check seasonal service before heading to the dock.", ["driving"], "https://www.toronto.ca/explore-enjoy/toronto-island-ferries/ferry-routes-schedules/"],
+  ["Ride a vintage-style carousel", "Centreville Amusement Park, Toronto Islands", "Check the ride list, operating dates, and any rider requirements.", ["amusement park"], "https://centreisland.ca/rides-attractions/"],
+  ["Take an amusement train around Centreville", "Centreville Amusement Park, Toronto Islands", "Look up the miniature railway and check the season and current ride status.", ["amusement park"], "https://centreisland.ca/rides-attractions/"],
+  ["Try the Centreville log flume", "Centreville Amusement Park, Toronto Islands", "Check whether the water ride is running and read rider requirements.", ["amusement park"], "https://centreisland.ca/rides-attractions/"],
+  ["Ride a Ferris wheel on the island", "Centreville Amusement Park, Toronto Islands", "Check the current ride list for the wheel and take in the view from above.", ["amusement park"], "https://centreisland.ca/rides-attractions/"],
+  ["Try the antique cars at Centreville", "Centreville Amusement Park, Toronto Islands", "See whether the antique-car ride is available and check the posted rider requirements.", ["amusement park"], "https://centreisland.ca/rides-attractions/"],
+  ["Plan an indoor amusement outing", "Fantasy Fair, Woodbine Mall", "Check the indoor park’s hours, ride list, and rider requirements before you go.", ["amusement park"], "https://fantasyfair.ca/about-us/"],
+  ["Ride a conservation carousel", "Toronto Zoo, Scarborough", "Check the zoo's seasonal carousel schedule and access details.", ["amusement park"], "https://torontozoo.fun/pages/tickets/carousel.html"],
+  ["Choose a ride on the CNE Midway", "Canadian National Exhibition, Exhibition Place", "Look up the fair dates and current ride lineup, then choose a ride that suits your group.", ["amusement park"], "https://www.theex.com/rides-games/"],
+  ["Try your hand at a midway game", "Canadian National Exhibition, Exhibition Place", "Choose a skill game from the fair’s current midway and check how pricing works.", ["amusement park"], "https://www.theex.com/rides-games/"],
+  ["Spend an afternoon at Pumpkinfest", "Downsview Park, Toronto", "When the festival is running, check the current attraction list for fair-style activities.", ["amusement park"], "https://www.pumpkinfesttoronto.com/"],
+  ["Choose a city toboggan hill", "Toronto designated tobogganing locations", "Check the city's current list and choose a designated open hill.", ["winter"], "https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/ice-snow-activities/tobogganing/"],
+  ["Try a ski or snowboard lesson", "Earl Bales Ski and Snowboard Centre, North York", "Check the city's seasonal lesson schedule, registration requirements, and equipment information.", ["winter"], "https://www.toronto.ca/news/winter-fun-returns-as-the-earl-bales-ski-and-snowboard-centre-opens-for-2026/"],
+  ["Walk through a winter market", "Distillery Winter Village, Toronto", "Check opening dates and entry times for a winter walk among the stalls and lights.", ["winter"], "https://thedistillerywintervillage.com/Index"],
+  ["Look for a seasonal market at the Brick Works", "Evergreen Brick Works, Toronto", "Check the current winter market dates and look for locally made goods.", ["winter"], "https://www.destinationtoronto.com/events/evergreen-winter-market-6afb5066202f6c041319e580"],
+  ["See the Santa Claus Parade", "Toronto Santa Claus Parade route", "Check the parade date and route before choosing a spot along it.", ["winter"], "https://www.thesantaclausparade.com/frequently-asked-questions"],
+  ["Try a zero-proof mixed drink", "Free Spirit at Riverdale Hub, 1326 Gerrard Street East", "Check the café's hours and pick a non-alcoholic mixed drink from its menu.", ["drinking"], "https://riverdalehub.ca/free-spirit-cafe/"],
+);
+
+activities.push(
+  ["Compare wines from different regions", "Demo: The Regional Tasting Room, Toronto", "A guided tasting explores how growing regions shape a wine's character.", ["drinking", "educational"], ""],
+  ["Explore one grape across several producers", "Demo: The Grape Study, Toronto", "A single-variety tasting compares how different producers interpret the same grape.", ["drinking", "educational"], ""],
+  ["Compare vintages side by side", "Demo: The Vintage Room, Toronto", "A vertical tasting looks at the same wine across several harvest years.", ["drinking", "educational"], ""],
+  ["Try a blind tasting format", "Demo: The Unlabelled Table, Toronto", "The host reveals the labels after participants compare their impressions.", ["drinking", "educational", "social"], ""],
+  ["Explore wine and cheese pairings", "Demo: Rind & Vine, Toronto", "A hosted session compares how different cheeses change the way a wine is perceived.", ["drinking", "food", "educational"], ""],
+  ["Explore a seasonal pairing menu", "Demo: Harvest Table, Toronto", "A set dinner explains the reasoning behind the pairing for each seasonal dish.", ["drinking", "food", "social"], ""],
+  ["Learn about dessert pairings", "Demo: The Final Course, Toronto", "A dessert session focuses on how sweetness and acidity affect a pairing.", ["drinking", "food", "educational"], ""],
+  ["Browse a rotating wine-bar menu", "Demo: The Corner Cellar, Toronto", "A neighborhood wine-bar listing highlights a rotating regional menu and small plates.", ["drinking", "nightlife", "food"], ""],
+  ["Spend an evening at a jazz lounge", "Demo: The Velvet Note, Toronto", "A lounge listing pairs a live jazz calendar with a wine-bar setting.", ["drinking", "nightlife", "music"], ""],
+  ["Explore the history of classic cocktails", "Demo: The Recipe Archive, Toronto", "A hosted talk looks at the origins of classic bar menus and how they changed over time.", ["drinking", "nightlife", "educational"], ""],
+);
+
+    const welcome = document.querySelector("#welcome");
+    const quiz = document.querySelector("#quiz");
+    const results = document.querySelector("#results");
+    const form = document.querySelector("#question-form");
+    const answer = document.querySelector("#answer");
+    const next = document.querySelector("#next");
+    const cards = document.querySelector("#cards");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let answers = [];
+
+    const traits = document.querySelector("#traits");
+const writtenQuestion = document.querySelector("#written-question");
+const traitsError = document.querySelector("#traits-error");
+let resultOffset = 0;
+
+    function showQuestion() {
+      const index = answers.length;
+      const [question, hint] = questions[index];
+      document.querySelector("#progress").textContent =
+        `Question ${index + 1} of ${questions.length}`;
+      document.querySelector("#question").textContent = question;
+      document.querySelector("#hint").textContent = hint;
+      next.textContent = index === questions.length - 1
+        ? "See my recommendations"
+        : "Next";
+      const isFirstQuestion = index === 0;
+traits.hidden = !isFirstQuestion;
+writtenQuestion.hidden = isFirstQuestion;
+answer.disabled = isFirstQuestion;
+answer.value = "";
+
+if (isFirstQuestion) {
+  traits.querySelector("input").focus();
+} else {
+  answer.focus();
+}
+      if (!reduceMotion.matches) {
+        form.animate([{ opacity: 0 }, { opacity: 1 }], 220);
+      }
+    }
+
+    function showResults() {
+      const selectedTraits = answers[0];
+      const words = answers.slice(1).join(" ").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+      const text = ` ${words.join(" ")} `;
+
+      const writtenInterests = Object.keys(keywords).filter(tag =>
+  keywords[tag].some(phrase => text.includes(` ${phrase} `))
+);
+
+const interests = new Set([...selectedTraits, ...writtenInterests]);
+
+      const ranked = activities.map(([activity, location, description, tags, url]) => ({
+        activity,
+        location,
+        description,
+        url,
+        matches: tags.filter(tag => interests.has(tag))
+      })).sort((a, b) => b.matches.length - a.matches.length);
+
+      const pageSize = 6;
+      const visibleActivities = ranked.slice(resultOffset, resultOffset + pageSize);
+      const end = resultOffset + visibleActivities.length;
+      const moreButton = document.querySelector("#more-results");
+
+    document.querySelector("#result-range").textContent =
+     `Showing ${resultOffset + 1}–${end} of ${ranked.length} options`;
+    moreButton.hidden = ranked.length <= pageSize;
+    moreButton.textContent = end < ranked.length
+  ? "See more options"
+  : "Back to top matches";
+
+cards.replaceChildren();
+visibleActivities.forEach((item, index) => {
+        const card = document.createElement("li");
+        const title = document.createElement("h3");
+        const location = document.createElement("p");
+        const description = document.createElement("p");
+        title.textContent = `${resultOffset + index + 1}. ${item.activity}`;
+        location.textContent = item.location;
+        const reason = item.matches.length
+          ? `Matches your interest in ${item.matches.join(", ")}.`
+          : "Also worth exploring.";
+        description.textContent = `${item.description} ${reason}`;
+        card.append(title, location, description);
+
+        if (/^https?:\/\//i.test(item.url)) {
+          const link = document.createElement("a");
+          link.href = item.url;
+          link.textContent = "Visit the activity website";
+          card.append(link);
+        }
+
+        cards.append(card);
+      });
+
+      quiz.hidden = true;
+      results.hidden = false;
+      document.querySelector("#results-title").focus();
+    }
+
+    function startQuiz() {
+      answers = [];
+      resultOffset = 0;
+      traitsError.textContent = "";
+      traits.querySelectorAll("input").forEach(input => {
+      input.checked = false;
+    });
+      welcome.hidden = true;
+      results.hidden = true;
+      quiz.hidden = false;
+      showQuestion();
+    }
+
+    document.querySelector("#start").addEventListener("click", startQuiz);
+    document.querySelector("#restart").addEventListener("click", startQuiz);
+
+    document.querySelector("#more-results").addEventListener("click", () => {
+    resultOffset = resultOffset + 6 < activities.length ? resultOffset + 6 : 0;
+    showResults();
+    });
+
+    form.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+
+  const isAnswerField = event.target.matches(
+    'textarea, input[type="checkbox"]'
+  );
+  if (!isAnswerField) return;
+
+  event.preventDefault();
+
+  if (!event.repeat && !next.disabled) {
+    form.requestSubmit(next);
+  }
+});
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (next.disabled) return;
+
+      const isFirstQuestion = answers.length === 0;
+const response = isFirstQuestion
+  ? Array.from(traits.querySelectorAll("input:checked"), input => input.value)
+  : answer.value.trim();
+
+if (isFirstQuestion && response.length === 0) {
+  traitsError.textContent = "Choose at least one option to continue.";
+  traits.querySelector("input").focus();
+  return;
+}
+
+traitsError.textContent = "";
+
+if (!isFirstQuestion && !response) {
+  answer.value = "";
+  answer.reportValidity();
+  return;
+}
+
+      next.disabled = true;
+      answers.push(response);
+      if (!reduceMotion.matches) {
+        await form.animate([{ opacity: 1 }, { opacity: 0 }], 150).finished;
+      }
+
+      next.disabled = false;
+      if (answers.length === questions.length) {
+        showResults();
+      } else {
+        showQuestion();
+      }
+    });
+  </script>
+</body>
+</html>
